@@ -1,5 +1,6 @@
+import { Chess } from 'chess.js';
 import type { BotConfig, EngineType, Move, GameState } from '../types/chess';
-import { getChessEngine } from './chessEngine';
+import { getChessEngine } from './chessEngine.ts';
 
 // Predefined bot personalities with different playing styles
 export const BOT_PRESETS: BotConfig[] = [
@@ -97,13 +98,16 @@ export class BotPlayer {
   }
 
   async getBestMove(gameState: GameState, timeLimit: number = 1000): Promise<Move | null> {
+    const legalMoves = this.getLegalMoves(gameState);
+    if (legalMoves.length === 0) return null;
+
     const cacheKey = `${gameState.fen}-${this.config.style}-${this.config.level}`;
     
     // Check cache first
     if (this.moveCache.has(cacheKey)) {
       const cached = this.moveCache.get(cacheKey)!;
       // Verify move is still legal
-      if (this.isMoveLegal(gameState, cached)) {
+      if (legalMoves.some(move => move.from === cached.from && move.to === cached.to && move.promotion === cached.promotion)) {
         return cached;
       }
     }
@@ -115,14 +119,10 @@ export class BotPlayer {
         depth: Math.max(1, Math.floor(this.config.level * 0.8))
       });
 
-      if (result.move) {
-        const move: Move = {
-          from: result.move.slice(0, 2),
-          to: result.move.slice(2, 4),
-          promotion: (result.move[4] as Move['promotion']) || undefined,
-          san: '', // Will be filled by chess.js
-        };
-
+      const move = legalMoves.find(candidate =>
+        `${candidate.from}${candidate.to}${candidate.promotion || ''}` === result.move
+      );
+      if (move) {
         // Apply style modifications
         const styledMove = this.applyStyle(move, result.evaluation);
         
@@ -141,8 +141,7 @@ export class BotPlayer {
       console.error('Bot move error:', error);
     }
 
-    // Fallback: random legal move
-    return this.getRandomMove(gameState);
+    return this.getRandomMove(legalMoves);
   }
 
   private applyStyle(move: Move, _evaluation?: number): Move {
@@ -152,14 +151,19 @@ export class BotPlayer {
     return move;
   }
 
-  private isMoveLegal(gameState: GameState, move: Move): boolean {
-    return gameState.moves.some(m => m.from === move.from && m.to === move.to);
+  private getLegalMoves(gameState: GameState): Move[] {
+    const chess = new Chess(gameState.fen);
+    return chess.moves({ verbose: true }).map(move => ({
+      from: move.from,
+      to: move.to,
+      promotion: move.promotion as Move['promotion'] | undefined,
+      san: move.san,
+    }));
   }
 
-  private getRandomMove(gameState: GameState): Move | null {
-    if (gameState.moves.length === 0) return null;
-    const randomIndex = Math.floor(Math.random() * gameState.moves.length);
-    return gameState.moves[randomIndex];
+  private getRandomMove(legalMoves: Move[]): Move {
+    const randomIndex = Math.floor(Math.random() * legalMoves.length);
+    return legalMoves[randomIndex];
   }
 
   setConfig(config: BotConfig): void {

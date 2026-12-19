@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Chess } from 'chess.js';
 import { CustomChessEngine } from '../src/engine/customEngine.ts';
+import { BotPlayer } from '../src/utils/botSystem.ts';
 import { getFenAtMove, parsePgn } from '../src/utils/fenUtils.ts';
 
 const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
@@ -53,4 +54,25 @@ test('search returns a legal move and finite evaluation', () => {
     promotion: result.move[4],
   }));
   assert.ok(Number.isFinite(result.evaluation));
+});
+
+test('bot returns a legal move when its engine fails on the opening position', async () => {
+  const bot = new BotPlayer({ name: 'Test Bot', elo: 800, level: 1, style: 'balanced' });
+  const originalGetBestMove = bot.engine.getBestMove;
+  const originalConsoleError = console.error;
+  bot.engine.getBestMove = async () => { throw new Error('Engine unavailable'); };
+  console.error = () => {};
+
+  try {
+    const move = await bot.getBestMove({ fen: START_FEN, moves: [] }, 100);
+    assert.ok(move);
+    assert.doesNotThrow(() => new Chess(START_FEN).move({
+      from: move.from,
+      to: move.to,
+      promotion: move.promotion,
+    }));
+  } finally {
+    bot.engine.getBestMove = originalGetBestMove;
+    console.error = originalConsoleError;
+  }
 });

@@ -125,7 +125,7 @@ function App() {
   
   // Chess game hook
   const chessGame = useChessGame(undefined, timeControl);
-  const { resetClock, startClock } = chessGame;
+  const { resetClock, startClock, makeMove } = chessGame;
   
   // Sync game state from hook
   useEffect(() => {
@@ -222,14 +222,14 @@ function App() {
     try {
       const move = await botPlayer.getBestMove(gameState, 2000);
       if (move) {
-        chessGame.makeMove(move.from, move.to, move.promotion);
+        makeMove(move.from, move.to, move.promotion);
       }
     } catch (error) {
       console.error('Bot move error:', error);
     } finally {
       setIsBotThinking(false);
     }
-  }, [botPlayer, gameState, players, isBotThinking, chessGame]);
+  }, [botPlayer, gameState, players, isBotThinking, makeMove]);
 
   // Trigger bot move when it's bot's turn
   useEffect(() => {
