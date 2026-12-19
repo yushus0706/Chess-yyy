@@ -19,7 +19,7 @@
     "stockfish": "^19.0.2"
   },
   "devDependencies": {
-    "@types/chess.js": "^0.13.7",
+    "@types/chess.js": "^1.4.0",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
