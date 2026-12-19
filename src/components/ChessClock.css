@@ -4,12 +4,11 @@
   align-items: center;
   gap: 8px;
   padding: 12px 8px;
-  background: linear-gradient(180deg, #1a2e26 0%, #0f1a14 100%);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 12px;
-  box-shadow: 
-    0 4px 16px rgba(0, 0, 0, 0.3),
-    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  background: linear-gradient(145deg, rgba(42, 55, 46, 0.82), rgba(19, 27, 22, 0.86));
+  border: 1px solid var(--color-glass-border, rgba(233, 223, 200, 0.13));
+  border-radius: 7px;
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(14px);
   width: 100%;
   max-width: 140px;
 }
@@ -29,7 +28,7 @@
 }
 
 .clock-panel.active .clock-display {
-  color: #e4c56e;
+  color: #e4bf82;
   text-shadow: 
     0 0 8px rgba(228, 197, 110, 0.6),
     0 0 16px rgba(228, 197, 110, 0.3);
@@ -50,7 +49,7 @@
   font-size: clamp(28px, 4vw, 36px);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  color: #f5f0e1;
+  color: #f1ead9;
   text-shadow: 0 2px 4px rgba(0, 0, 0, 0.4);
   letter-spacing: 0.02em;
   transition: color 0.2s ease, text-shadow 0.2s ease;
@@ -85,7 +84,7 @@
   right: -6px;
   width: 12px;
   height: 12px;
-  background: #e4c56e;
+  background: #d6ad70;
   border-radius: 50%;
   box-shadow: 
     0 0 6px rgba(228, 197, 110, 0.8),
@@ -105,8 +104,8 @@
   height: 40px;
   border: none;
   border-radius: 50%;
-  background: linear-gradient(135deg, #2d4a3e 0%, #1a2e26 100%);
-  color: #e4c56e;
+  background: linear-gradient(135deg, #42564a 0%, #25352b 100%);
+  color: #e4bf82;
   font-size: 16px;
   cursor: pointer;
   display: flex;
@@ -119,7 +118,7 @@
 }
 
 .clock-toggle:hover:not(:disabled) {
-  background: linear-gradient(135deg, #3a5a4e 0%, #243d33 100%);
+  background: linear-gradient(135deg, #526957 0%, #304638 100%);
   transform: scale(1.05);
   box-shadow: 
     0 4px 12px rgba(0, 0, 0, 0.4),
@@ -131,12 +130,12 @@
 }
 
 .clock-toggle.running {
-  background: linear-gradient(135deg, #4a2d2d 0%, #2e1a1a 100%);
-  color: #d64545;
+  background: linear-gradient(135deg, #5d3934 0%, #34211f 100%);
+  color: #e08b78;
 }
 
 .clock-toggle.running:hover:not(:disabled) {
-  background: linear-gradient(135deg, #5a3a3a 0%, #3d2424 100%);
+  background: linear-gradient(135deg, #70453d 0%, #482b27 100%);
 }
 
 .clock-toggle:disabled {
@@ -154,16 +153,16 @@
 .time-control-select {
   width: 100%;
   padding: 10px 12px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 8px;
-  background: rgba(26, 46, 38, 0.8);
-  color: #f5f0e1;
+  border: 1px solid rgba(233, 223, 200, 0.16);
+  border-radius: 6px;
+  background-color: rgba(24, 33, 27, 0.92);
+  color: #f1ead9;
   font-family: var(--font-sans, system-ui, sans-serif);
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
   appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23e4c56e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23e4bf82' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 12px center;
   padding-right: 40px;
@@ -171,18 +170,18 @@
 }
 
 .time-control-select:hover {
-  border-color: rgba(228, 197, 110, 0.4);
+  border-color: rgba(214, 173, 112, 0.52);
 }
 
 .time-control-select:focus {
   outline: none;
-  border-color: #e4c56e;
-  box-shadow: 0 0 0 3px rgba(228, 197, 110, 0.2);
+  border-color: #d6ad70;
+  box-shadow: 0 0 0 3px rgba(214, 173, 112, 0.2);
 }
 
 .time-control-select option {
-  background: #1a2e26;
-  color: #f5f0e1;
+  background: #1b2821;
+  color: #f1ead9;
   padding: 8px;
 }
 

@@ -19,7 +19,7 @@ export class ChessEngine {
     if (this.ready) return;
 
     this.worker = this.config.type === 'stockfish'
-      ? new Worker('/vendor/stockfish/stockfish-19-asm.js')
+      ? new Worker(`${import.meta.env.BASE_URL}vendor/stockfish/stockfish-19-asm.js`)
       : new Worker(new URL('../engine/customEngine.worker.ts', import.meta.url), { type: 'module' });
 
     await new Promise<void>((resolve, reject) => {

@@ -1,11 +1,11 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { ChessBoard } from './components/ChessBoard';
-import { ScoreBox } from './components/ScoreBox';
 import { GameControls } from './components/GameControls';
+import { HomePage } from './components/HomePage';
 import { ReviewPanel } from './components/ReviewPanel';
 import { TimeControlSelector, PlayerClock } from './components/ChessClock';
 import { useChessGame } from './hooks/useChessGame';
-import type { TournamentState, GameResult, BotConfig, EngineType, Move, TimeControlConfig, ClockState, EditorState } from './types/chess';
+import type { TournamentState, GameResult, BotConfig, EngineType, Move, TimeControlConfig, ClockState, EditorState, Player } from './types/chess';
 import { createTournament, createAdaptiveTournament, updateTournament } from './utils/tournamentSystem';
 import { BOT_PRESETS, AdaptiveBot, BotPlayer } from './utils/botSystem';
 import { gameReviewer } from './utils/reviewSystem';
@@ -77,16 +77,19 @@ function piecesToFen(pieces: Record<string, string>): string {
 }
 
 function App() {
+  const [view, setView] = useState<'home' | 'game'>('home');
   // Game state
   const [orientation, setOrientation] = useState<'white' | 'black'>('white');
   const [isFlipping, setIsFlipping] = useState(false);
   const [gameState, setGameState] = useState<any>(null);
   const [canUndo, setCanUndo] = useState(false);
   const [gameOver, setGameOver] = useState(false);
-  const [currentTurn, setCurrentTurn] = useState<'w' | 'b'>('w');
   
   // Tournament state
   const [tournament, setTournament] = useState<TournamentState | null>(null);
+  const [players, setPlayers] = useState<Player[]>([]);
+  const processedResultRef = useRef(false);
+  const moveHistoryRef = useRef<HTMLDivElement>(null);
   
   // Bot state
   const [botConfig, setBotConfig] = useState<BotConfig>(BOT_PRESETS[2]); // Club Player
@@ -103,7 +106,7 @@ function App() {
   const [reviewing, setReviewing] = useState(false);
   
   // UI state
-  const [showControls, setShowControls] = useState(true);
+  const [showControls, setShowControls] = useState(false);
   
   // Time control state
   const [timeControl, setTimeControl] = useState<TimeControlConfig>(TIME_CONTROL_PRESETS[2]); // Blitz 3 min
@@ -122,19 +125,28 @@ function App() {
   
   // Chess game hook
   const chessGame = useChessGame(undefined, timeControl);
+  const { resetClock, startClock } = chessGame;
   
   // Sync game state from hook
   useEffect(() => {
     setGameState(chessGame.gameState);
     setCanUndo(chessGame.gameState.moves.length > 0);
     setGameOver(chessGame.gameState.gameOver);
-    setCurrentTurn(chessGame.gameState.turn);
   }, [chessGame.gameState]);
   
   // Sync clock state from hook
   useEffect(() => {
     setClockState(chessGame.clockState);
   }, [chessGame.clockState]);
+
+  useEffect(() => {
+    resetClock();
+    if (view === 'game') startClock();
+  }, [timeControl, view, resetClock, startClock]);
+
+  useEffect(() => {
+    moveHistoryRef.current?.scrollTo({ left: moveHistoryRef.current.scrollWidth, behavior: 'smooth' });
+  }, [gameState?.moves.length]);
   
   // Display time for smooth countdown animation (synced from hook + local animation)
   const [displayTime, setDisplayTime] = useState({
@@ -202,7 +214,7 @@ function App() {
   const handleBotMove = useCallback(async () => {
     if (!botPlayer || !gameState || gameState.gameOver || isBotThinking) return;
     
-    const currentPlayer = tournament?.players.find(p => p.color === gameState.turn);
+    const currentPlayer = players.find(p => p.color === gameState.turn);
     if (!currentPlayer || !currentPlayer.isBot) return;
     
     setIsBotThinking(true);
@@ -217,22 +229,25 @@ function App() {
     } finally {
       setIsBotThinking(false);
     }
-  }, [botPlayer, gameState, tournament, isBotThinking, chessGame]);
+  }, [botPlayer, gameState, players, isBotThinking, chessGame]);
 
   // Trigger bot move when it's bot's turn
   useEffect(() => {
     if (gameState && !gameState.gameOver && !isBotThinking) {
-      const currentPlayer = tournament?.players.find(p => p.color === gameState.turn);
+      const currentPlayer = players.find(p => p.color === gameState.turn);
       if (currentPlayer?.isBot) {
         const delay = adaptiveMode ? 500 + Math.random() * 1000 : 300;
-        setTimeout(handleBotMove, delay);
+        const timer = window.setTimeout(handleBotMove, delay);
+        return () => window.clearTimeout(timer);
       }
+      return;
     }
-  }, [gameState?.turn, gameState?.gameOver, tournament, isBotThinking, handleBotMove, adaptiveMode]);
+  }, [gameState?.turn, gameState?.gameOver, players, isBotThinking, handleBotMove, adaptiveMode]);
 
   // Handle game over
   useEffect(() => {
-    if (gameState?.gameOver && tournament && !tournament.finished) {
+    if (gameState?.gameOver && tournament && !tournament.finished && !processedResultRef.current) {
+      processedResultRef.current = true;
       // Create game result
       const whitePlayer = tournament.players.find(p => p.color === 'w');
       const blackPlayer = tournament.players.find(p => p.color === 'b');
@@ -278,6 +293,7 @@ function App() {
   const handleReset = () => {
     chessGame.resetGame();
     chessGame.resetClock();
+    chessGame.startClock();
     setReview(null);
     setShowReview(false);
     if (editorMode) {
@@ -287,8 +303,33 @@ function App() {
   };
 
   const handleNewGame = () => {
+    if (tournament && !tournament.finished) {
+      const humanColor = tournament.currentGame % 2 === 0 ? 'b' : 'w';
+      const botPreset = BOT_PRESETS[(tournament.currentGame + 1) % BOT_PRESETS.length];
+      const currentBot = tournament.players.find(player => player.isBot);
+      const currentHuman = tournament.players.find(player => !player.isBot);
+      if (currentBot && currentHuman) {
+        const nextPlayers: Player[] = [
+          { ...currentHuman, color: humanColor },
+          {
+            ...currentBot,
+            name: botPreset.name,
+            rating: botPreset.elo,
+            botLevel: botPreset.level,
+            color: humanColor === 'w' ? 'b' as const : 'w' as const,
+          },
+        ];
+        setPlayers(nextPlayers);
+        setTournament(prev => prev ? { ...prev, players: nextPlayers } : prev);
+        setBotConfig(botPreset);
+        setOrientation(humanColor === 'w' ? 'white' : 'black');
+      }
+    }
+    processedResultRef.current = false;
+    setShowControls(false);
     chessGame.resetGame();
     chessGame.resetClock();
+    chessGame.startClock();
     setReview(null);
     setShowReview(false);
     if (editorMode) {
@@ -314,6 +355,7 @@ function App() {
     } else {
       chessGame.loadFen(fen);
       chessGame.resetClock();
+      chessGame.startClock();
       setReview(null);
       setShowReview(false);
     }
@@ -404,7 +446,36 @@ function App() {
       chessGame.startClock();
       setReview(null);
       setShowReview(false);
+      setShowControls(false);
     }
+  };
+
+  const handleStartMatch = (config: { bot: BotConfig; timeControl: TimeControlConfig; side: 'white' | 'black' | 'random' }) => {
+    const humanColor = config.side === 'random'
+      ? (Math.random() < 0.5 ? 'w' : 'b')
+      : config.side === 'white' ? 'w' : 'b';
+    const human: Player = { id: 'human', name: 'You', color: humanColor, rating: 1500, isBot: false };
+    const bot: Player = {
+      id: 'bot',
+      name: config.bot.name,
+      color: humanColor === 'w' ? 'b' : 'w',
+      rating: config.bot.elo,
+      isBot: true,
+      botLevel: config.bot.level,
+    };
+
+    processedResultRef.current = false;
+    setPlayers([human, bot]);
+    setTournament(null);
+    setBotConfig(config.bot);
+    setTimeControl(config.timeControl);
+    setOrientation(humanColor === 'w' ? 'white' : 'black');
+    setEditorMode(false);
+    setShowControls(false);
+    chessGame.resetGame();
+    setReview(null);
+    setShowReview(false);
+    setView('game');
   };
 
   const handleStartTournament = (config: any) => {
@@ -422,19 +493,25 @@ function App() {
       newTournament = createTournament(config.white, config.black, config.maxGames, config.targetScore);
     }
     
+    processedResultRef.current = false;
     setTournament(newTournament);
+    setPlayers(newTournament.players);
+    setOrientation(newTournament.players.find(player => !player.isBot)?.color === 'b' ? 'black' : 'white');
+    setShowControls(false);
+    setView('game');
     chessGame.resetGame();
-    chessGame.resetClock();
-    chessGame.startClock();
     setReview(null);
     setShowReview(false);
   };
 
   const handleResetTournament = () => {
     setTournament(null);
+    setPlayers([]);
+    setShowControls(false);
     chessGame.resetGame();
     setReview(null);
     setShowReview(false);
+    setView('home');
   };
 
   const handleBotConfigChange = (config: BotConfig) => {
@@ -452,6 +529,7 @@ function App() {
       const analysis = await gameReviewer.analyzeGame(gameState, 'w');
       setReview(analysis);
       setShowReview(true);
+      setShowControls(false);
     } catch (error) {
       console.error('Review error:', error);
     } finally {
@@ -471,6 +549,7 @@ function App() {
       setReview(analysis);
       setShowReview(true);
       setCurrentReviewMove(null);
+      setShowControls(false);
     } catch (error) {
       console.error('PGN review error:', error);
       throw new Error('Analysis failed. Check the browser console for details.');
@@ -497,44 +576,82 @@ function App() {
       if (e.key === 'r' && !e.ctrlKey && !e.metaKey) {
         handleReset();
       }
+      if (e.key === 'Escape') setShowControls(false);
     };
     
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [canUndo, handleUndo, handleFlipBoard, handleReset]);
 
+  const topColor: 'w' | 'b' = orientation === 'white' ? 'b' : 'w';
+  const bottomColor: 'w' | 'b' = topColor === 'w' ? 'b' : 'w';
+  const topPlayer = players.find(player => player.color === topColor);
+  const bottomPlayer = players.find(player => player.color === bottomColor);
+  const isBotTurn = Boolean(players.find(player => player.color === gameState?.turn)?.isBot);
+  const clockLabel = (player: Player | undefined, color: 'w' | 'b') => player
+    ? `${player.name}${player.isBot ? ` · ${player.rating}` : ''}`
+    : color === 'w' ? 'White' : 'Black';
+
   return (
     <div className="app">
       <header className="app-header">
-        <h1>♟️ Chess Tournament</h1>
+        <h1><span aria-hidden="true">♟</span> Chess Studio</h1>
         <div className="header-controls">
-          <button className="header-btn" onClick={() => setShowControls(!showControls)}>
-            {showControls ? '◀' : '▶'} Panel
-          </button>
+          {view === 'game' && (
+            <>
+              <button className="header-btn home-return" onClick={() => { setShowControls(false); setView('home'); }}>Home</button>
+              <button className="header-btn menu-toggle" onClick={() => setShowControls(open => !open)} aria-label={showControls ? 'Close game tools' : 'Open game tools'} aria-expanded={showControls}>
+                <span aria-hidden="true">☰</span>
+              </button>
+            </>
+          )}
         </div>
       </header>
 
-      <main className="app-main">
-        <div className="game-area">
-          <div className={`board-section ${isFlipping ? 'board-flipping' : ''}`}>
-            {/* Top player bar (Black when white at bottom) */}
-            <div className="player-bar player-bar-top">
-              <PlayerClock
-                color="black"
-                time={displayTime.black}
-                isActive={clockState.activeColor === 'b' && clockState.isRunning && !gameOver}
-                label="Black"
-              />
-              <TimeControlSelector
-                selectedControl={timeControl}
-                onChange={(control) => {
-                  setTimeControl(control);
-                  chessGame.resetClock();
-                }}
-              />
-            </div>
+      {view === 'home' ? (
+        <HomePage
+          onStartMatch={handleStartMatch}
+          onStartTournament={() => {
+            const human: Player = { id: 'human', name: 'You', color: 'w', rating: 1500, isBot: false };
+            const preset = BOT_PRESETS[2];
+            const bot: Player = { id: 'bot', name: preset.name, color: 'b', rating: preset.elo, isBot: true, botLevel: preset.level };
+            handleStartTournament({ white: human, black: bot, maxGames: 5, targetScore: 3 });
+          }}
+          onOpenReview={() => { setShowControls(true); setView('game'); }}
+          onOpenEditor={() => { handleEditorResetPosition(); setEditorMode(true); setShowControls(true); setView('game'); }}
+        />
+      ) : (
+        <>
+          <main className="game-screen">
+            {tournament && (
+              <div className="tournament-ribbon">
+                <span>BOT SERIES</span>
+                <strong>Round {gameOver ? Math.max(1, tournament.games.length) : tournament.currentGame} / {tournament.maxGames}</strong>
+                <span>{tournament.players.find(player => player.isBot)?.name ?? 'Bot pool'}</span>
+              </div>
+            )}
+            <section className={`board-section ${isFlipping ? 'board-flipping' : ''}`} aria-label="Game board">
+              <div className="move-history" ref={moveHistoryRef} role="log" aria-label="Move history" aria-live="polite">
+                {(gameState?.moves ?? []).map((move: Move, index: number) =>
+                  `${index % 2 === 0 ? `${Math.floor(index / 2) + 1}. ` : ''}${move.san}`
+                ).join(' ')}
+              </div>
 
-            <div className="board-with-clock">
+              <div className={`player-bar player-bar-top ${clockState.activeColor === topColor && clockState.isRunning ? 'active' : ''}`}>
+                <div className="player-identity">
+                  <span className={`player-stone ${topColor === 'w' ? 'light' : 'dark'}`} aria-hidden="true" />
+                  <span className="player-name">{clockLabel(topPlayer, topColor)}</span>
+                  {topPlayer?.isBot && <span className="player-rating">ENGINE</span>}
+                </div>
+                <PlayerClock
+                  color={topColor === 'w' ? 'white' : 'black'}
+                  time={topColor === 'w' ? displayTime.white : displayTime.black}
+                  isActive={clockState.activeColor === topColor && clockState.isRunning && !gameOver}
+                  label={clockLabel(topPlayer, topColor)}
+                />
+              </div>
+
+              <div className="board-with-clock">
               <ChessBoard
                 gameState={gameState || initialGameState}
                 selectedSquare={chessGame.selectedSquare}
@@ -543,7 +660,7 @@ function App() {
                 orientation={orientation}
                 showCoordinates={true}
                 size={520}
-                onSquareClick={editorMode ? handleEditorSquareClick : chessGame.handleSquareClick}
+                onSquareClick={editorMode ? handleEditorSquareClick : isBotTurn ? () => {} : chessGame.handleSquareClick}
                 editorMode={editorMode}
                 editorPieces={editorState.pieces}
                 onEditorPiecePlace={(square, piece) => setEditorState(prev => ({ ...prev, pieces: { ...prev.pieces, [square]: piece } }))}
@@ -553,69 +670,62 @@ function App() {
                   setEditorState(prev => ({ ...prev, pieces: newPieces }));
                 }}
               />
-            </div>
+              </div>
 
-            {/* Bottom player bar (White when white at bottom) */}
-            <div className="player-bar player-bar-bottom">
+              <div className={`player-bar player-bar-bottom ${clockState.activeColor === bottomColor && clockState.isRunning ? 'active' : ''}`}>
+                <div className="player-identity">
+                  <span className={`player-stone ${bottomColor === 'w' ? 'light' : 'dark'}`} aria-hidden="true" />
+                  <span className="player-name">{clockLabel(bottomPlayer, bottomColor)}</span>
+                  {bottomPlayer?.isBot && <span className="player-rating">ENGINE</span>}
+                </div>
               <PlayerClock
-                color="white"
-                time={displayTime.white}
-                isActive={clockState.activeColor === 'w' && clockState.isRunning && !gameOver}
-                label="White"
+                  color={bottomColor === 'w' ? 'white' : 'black'}
+                  time={bottomColor === 'w' ? displayTime.white : displayTime.black}
+                  isActive={clockState.activeColor === bottomColor && clockState.isRunning && !gameOver}
+                  label={clockLabel(bottomPlayer, bottomColor)}
               />
-              <div className="clock-controls">
-                <button 
-                  className={`clock-toggle ${clockState.isRunning ? 'running' : 'paused'}`}
-                  onClick={() => {
-                    if (clockState.isRunning) {
-                      chessGame.pauseClock();
-                    } else {
-                      chessGame.resumeClock();
-                    }
-                  }}
-                  aria-label={clockState.isRunning ? 'Pause clock' : 'Resume clock'}
-                  disabled={gameOver}
-                >
-                  {clockState.isRunning ? '⏸' : '▶'}
-                </button>
               </div>
-            </div>
-            
-            {/* Move History */}
-            <div className="move-history">
-              <h3>Move History</h3>
-              <div className="moves-list">
-                {gameState?.moves.map((move: Move, index: number) => {
-                  const moveNumber = Math.floor(index / 2) + 1;
-                  const isWhite = index % 2 === 0;
-                  if (isWhite) {
-                    return (
-                      <div key={index} className="move-pair">
-                        <span className="move-number">{moveNumber}.</span>
-                        <span className="move-white">{move.san}</span>
-                        {gameState.moves[index + 1] && (
-                          <span className="move-black">{gameState.moves[index + 1].san}</span>
-                        )}
-                      </div>
-                    );
-                  }
-                  return null;
-                })}
-              </div>
-            </div>
-          </div>
 
-          <div className="side-panel">
-            {tournament && (
-              <ScoreBox
-                tournament={tournament}
-                onReset={handleResetTournament}
-                onNewGame={handleNewGame}
-              />
-            )}
-            
-            {showControls && (
-              <GameControls
+              <div className="game-action-bar" role="toolbar" aria-label="Game actions">
+                <button className="game-action" onClick={handleUndo} disabled={!canUndo || gameOver} title="Undo last move">
+                  <span aria-hidden="true">↶</span><span>Undo</span>
+                </button>
+                <button className="game-action" onClick={handleReset} disabled={gameOver} title="Restart this game">
+                  <span aria-hidden="true">↻</span><span>Reset</span>
+                </button>
+                <button className="game-action" onClick={handleFlipBoard} title="Flip board">
+                  <span aria-hidden="true">⇄</span><span>Flip</span>
+                </button>
+                {tournament ? (
+                  gameOver && !tournament.finished ? (
+                    <button className="game-action game-action-next" onClick={handleNewGame}>
+                      <span aria-hidden="true">→</span><span>Next round</span>
+                    </button>
+                  ) : gameOver ? <span className="game-result" role="status">Series complete · {tournament.winner}</span> : null
+                ) : (
+                  <button className="game-action game-action-next" onClick={handleNewGame}>
+                    <span aria-hidden="true">＋</span><span>New game</span>
+                  </button>
+                )}
+                {isBotThinking && <span className="action-status" role="status">Bot thinking…</span>}
+                {gameOver && !tournament && <span className="game-result" role="status">{gameState?.result === '1-0' ? 'White wins' : gameState?.result === '0-1' ? 'Black wins' : 'Draw'}</span>}
+              </div>
+            </section>
+          </main>
+
+          {showControls && (
+            <div className="drawer-layer">
+              <button className="drawer-scrim" aria-label="Close tools menu" onClick={() => setShowControls(false)} />
+              <aside className="tools-drawer" role="dialog" aria-modal="true" aria-label="Game tools">
+                <div className="drawer-heading">
+                  <div><span className="mode-eyebrow">CHESS STUDIO</span><h2>Game tools</h2></div>
+                  <button className="drawer-close" onClick={() => setShowControls(false)} aria-label="Close tools">×</button>
+                </div>
+                <div className="drawer-time-control">
+                  <TimeControlSelector selectedControl={timeControl} onChange={setTimeControl} />
+                </div>
+                <div className="drawer-scroll">
+                  <GameControls
                 onUndo={handleUndo}
                 onReset={handleReset}
                 onNewGame={handleNewGame}
@@ -623,7 +733,7 @@ function App() {
                 onFlipBoard={handleFlipBoard}
                 canUndo={canUndo}
                 gameOver={gameOver}
-                currentTurn={currentTurn}
+                showActions={false}
                 tournament={tournament || { 
                   players: [], 
                   currentGame: 0, 
@@ -659,11 +769,11 @@ function App() {
                 onEditorImportFen={handleEditorImportFen}
                 onEditorStartGame={handleEditorStartGame}
               />
-            )}
-          </div>
-        </div>
+                </div>
+              </aside>
+            </div>
+          )}
 
-        {/* Review Panel */}
         {showReview && review && (
           <div className="review-overlay" onClick={() => setShowReview(false)}>
             <div className="review-modal" onClick={(e) => e.stopPropagation()}>
@@ -680,39 +790,8 @@ function App() {
             </div>
           </div>
         )}
-      </main>
-
-      {/* Status Bar */}
-      <footer className="app-footer">
-        <div className="status-items">
-          <div className="status-item">
-            <span className="status-label">Turn:</span>
-            <span className={`status-value turn-${currentTurn}`}>
-              {currentTurn === 'w' ? '♔ White' : '♚ Black'}
-            </span>
-          </div>
-          {gameOver && (
-            <div className="status-item game-over">
-              Game Over - {gameState?.result === '1-0' ? 'White wins' : gameState?.result === '0-1' ? 'Black wins' : 'Draw'}
-            </div>
-          )}
-          {isBotThinking && (
-            <div className="status-item thinking">
-              🤖 Bot thinking...
-            </div>
-          )}
-          {reviewing && (
-            <div className="status-item reviewing">
-              📊 Analyzing game...
-            </div>
-          )}
-          {tournament && (
-            <div className="status-item tournament">
-              Tournament: Game {tournament.currentGame}/{tournament.maxGames} | Target: {tournament.targetScore} pts
-            </div>
-          )}
-        </div>
-      </footer>
+        </>
+      )}
     </div>
   );
 }

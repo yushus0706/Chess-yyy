@@ -45,7 +45,7 @@ interface GameControlsProps {
   onFlipBoard: () => void;
   canUndo: boolean;
   gameOver: boolean;
-  currentTurn: 'w' | 'b';
+  showActions?: boolean;
   
   // Tournament controls
   tournament: { players: Player[]; games: any[]; finished: boolean; currentGame: number; maxGames: number; targetScore: number; scores: Record<string, number>; winner: string | null };
@@ -89,7 +89,7 @@ export const GameControls: React.FC<GameControlsProps> = ({
   onFlipBoard,
   canUndo,
   gameOver,
-  currentTurn,
+  showActions = false,
   tournament,
   onStartTournament,
   onResetTournament,
@@ -201,8 +201,7 @@ export const GameControls: React.FC<GameControlsProps> = ({
 
   return (
     <div className="game-controls">
-      {/* Game Controls Section */}
-      <section className="control-section" aria-labelledby="game-controls-title">
+      {showActions && <section className="control-section" aria-labelledby="game-controls-title">
         <h3 id="game-controls-title">Game Controls</h3>
         <div className="button-group" role="group" aria-label="Game actions">
           <button 
@@ -241,7 +240,10 @@ export const GameControls: React.FC<GameControlsProps> = ({
           </button>
         </div>
 
-        {/* FEN Input */}
+      </section>}
+
+      <section className="control-section" aria-labelledby="fen-tools-title">
+        <h3 id="fen-tools-title">Load position</h3>
         {showFenInput ? (
           <form onSubmit={handleFenSubmit} className="fen-input-form">
             <label htmlFor="fen-input" className="visually-hidden">FEN string</label>
@@ -416,7 +418,7 @@ export const GameControls: React.FC<GameControlsProps> = ({
             <div className="target-info">
               First to {targetScore} pts
             </div>
-            <button className="btn primary" onClick={onNewGame}>
+            <button className="btn primary" onClick={onNewGame} disabled={!gameOver}>
               Next Game
             </button>
           </div>
@@ -643,14 +645,6 @@ export const GameControls: React.FC<GameControlsProps> = ({
         </div>
       </section>
 
-      {/* Current Turn Indicator */}
-      <div className="turn-indicator" aria-live="polite" aria-atomic="true">
-        <span className="turn-label">Turn:</span>
-        <span className={`turn-piece ${currentTurn}`}>
-          {currentTurn === 'w' ? 'White' : 'Black'}
-        </span>
-        {gameOver && <span className="game-over-badge">Game Over</span>}
-      </div>
     </div>
   );
 };

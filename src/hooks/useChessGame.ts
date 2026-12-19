@@ -87,11 +87,22 @@ export function useChessGame(initialFen?: string, timeControl?: TimeControlConfi
           setHighlights(prev => [...prev, { square: kingSquare, type: 'check' }]);
         }
       }
+
+      if (timeControl) {
+        setClockState(prev => ({
+          ...prev,
+          activeColor: chess.turn(),
+          isRunning: true,
+          lastUpdate: Date.now(),
+          whiteTime: move.color === 'w' ? prev.whiteTime + timeControl.increment * 1000 : prev.whiteTime,
+          blackTime: move.color === 'b' ? prev.blackTime + timeControl.increment * 1000 : prev.blackTime,
+        }));
+      }
       
       return move;
     }
     return null;
-  }, []);
+  }, [timeControl, updateGameState]);
 
   const handleSquareClick = useCallback((square: string) => {
     const chess = chessRef.current;
@@ -142,23 +153,6 @@ export function useChessGame(initialFen?: string, timeControl?: TimeControlConfi
           }, 50);
         }
         
-        // Switch clock after move
-        if (timeControl) {
-          const newActiveColor = chess.turn() === 'w' ? 'w' : 'b';
-          setClockState(prev => ({
-            ...prev,
-            activeColor: newActiveColor,
-            isRunning: true,
-            lastUpdate: Date.now(),
-            // Add increment to the player who just moved
-            whiteTime: newActiveColor === 'w' 
-              ? prev.whiteTime + timeControl.increment * 1000 
-              : prev.whiteTime,
-            blackTime: newActiveColor === 'b' 
-              ? prev.blackTime + timeControl.increment * 1000 
-              : prev.blackTime,
-          }));
-        }
       } else {
         // Illegal move - try selecting new piece if it's own piece, otherwise deselect
         const piece = chess.get(square as any);
@@ -175,7 +169,7 @@ export function useChessGame(initialFen?: string, timeControl?: TimeControlConfi
         }
       }
     }
-  }, [selectedSquare, makeMove, timeControl]);
+  }, [selectedSquare, makeMove]);
 
   const setPremoveMove = useCallback((from: string, to: string, promotion?: 'q' | 'r' | 'b' | 'n') => {
     // Validate premove is legal for when it becomes our turn
@@ -199,6 +193,12 @@ export function useChessGame(initialFen?: string, timeControl?: TimeControlConfi
       updateGameState();
       setHighlights(prev => prev.filter(h => h.type !== 'last-move'));
       clearPremove();
+      setClockState(prev => ({
+        ...prev,
+        activeColor: chess.turn(),
+        isRunning: true,
+        lastUpdate: Date.now(),
+      }));
     }
     return move;
   }, [updateGameState, clearPremove]);
@@ -274,7 +274,7 @@ export function useChessGame(initialFen?: string, timeControl?: TimeControlConfi
     setClockState({
       whiteTime: initialTime,
       blackTime: initialTime,
-      activeColor: 'w',
+      activeColor: null,
       isRunning: false,
       lastUpdate: Date.now(),
     });

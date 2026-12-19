@@ -9,15 +9,11 @@ interface ChessClockProps {
   gameOver: boolean;
   currentTurn: 'w' | 'b';
   onTimeUp: (color: 'w' | 'b') => void;
-  onPause?: () => void;
-  onResume?: () => void;
 }
 
 export function ChessClock({
   clockState,
   gameOver,
-  onPause,
-  onResume,
 }: ChessClockProps) {
   // Display time for smooth countdown animation
   // The authoritative clock logic lives in useChessGame hook
@@ -95,22 +91,7 @@ export function ChessClock({
         {isBlackActive && <div className="clock-indicator" aria-hidden="true" />}
       </div>
       
-      <div className="clock-separator">
-        <button 
-          className={`clock-toggle ${clockState.isRunning ? 'running' : 'paused'}`}
-          onClick={() => {
-            if (clockState.isRunning) {
-              onPause?.();
-            } else {
-              onResume?.();
-            }
-          }}
-          aria-label={clockState.isRunning ? 'Pause clock' : 'Resume clock'}
-          disabled={gameOver}
-        >
-          {clockState.isRunning ? '⏸' : '▶'}
-        </button>
-      </div>
+      <div className="clock-separator" aria-hidden="true">·</div>
       
       <div className={`clock-panel white ${isWhiteActive ? 'active' : ''}`}>
         <div className="clock-display" aria-label={`White time: ${formatTime(displayTime.white)}`}>
@@ -131,18 +112,18 @@ interface TimeControlSelectorProps {
 export function TimeControlSelector({ selectedControl, onChange }: TimeControlSelectorProps) {
   return (
     <div className="time-control-selector">
-      <label htmlFor="time-control" className="visually-hidden">Time control</label>
+      <label htmlFor="time-control" className="time-control-label">Time control</label>
       <select
         id="time-control"
-        value={selectedControl.type}
+        value={selectedControl.name}
         onChange={(e) => {
-          const preset = TIME_CONTROL_PRESETS.find(p => p.type === e.target.value);
+          const preset = TIME_CONTROL_PRESETS.find(p => p.name === e.target.value);
           if (preset) onChange(preset);
         }}
         className="time-control-select"
       >
         {TIME_CONTROL_PRESETS.map((preset, index) => (
-          <option key={index} value={preset.type}>
+          <option key={index} value={preset.name}>
             {preset.name}
           </option>
         ))}
@@ -172,7 +153,7 @@ export function PlayerClock({ color, time, isActive, label }: PlayerClockProps) 
       <div className="player-clock-time" aria-label={`${label} time: ${formatTime(time)}`}>
         {formatTime(time)}
       </div>
-      <div className="player-clock-label">{label}</div>
+      {label && <div className="player-clock-label">{label}</div>}
       {isActive && <div className="player-clock-indicator" aria-hidden="true" />}
     </div>
   );

@@ -6,10 +6,11 @@
   margin-inline: auto;
   padding: clamp(5px, 0.7vw, 9px);
   box-sizing: border-box;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 8px;
-  background: #243b34;
-  box-shadow: 0 24px 60px rgba(22, 37, 30, 0.2), 0 3px 9px rgba(22, 37, 30, 0.12);
+  border: 1px solid rgba(226, 194, 147, 0.45);
+  border-radius: 7px;
+  background-color: #543b2d;
+  background-image: repeating-linear-gradient(5deg, rgba(255, 226, 177, 0.045) 0 1px, transparent 1px 4px), linear-gradient(140deg, #77533c, #3c2b22);
+  box-shadow: 0 28px 66px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 236, 201, 0.16), inset 0 0 0 4px rgba(29, 20, 15, 0.24);
   user-select: none;
   touch-action: none;
 }
@@ -36,18 +37,24 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-.square.light { background: #e9e5d8; }
-.square.dark { background: #779382; }
+.square.light {
+  background-color: #e3d2ae;
+  background-image: repeating-linear-gradient(0deg, rgba(110, 78, 45, 0.055) 0 1px, transparent 1px 5px), linear-gradient(135deg, #eadbbd, #d6be96);
+}
+.square.dark {
+  background-color: #805c45;
+  background-image: repeating-linear-gradient(0deg, rgba(255, 225, 180, 0.055) 0 1px, transparent 1px 6px), linear-gradient(135deg, #967052, #704a37);
+}
 .square:hover { filter: brightness(1.035); }
 
-.square.highlight-last-move { background-image: linear-gradient(rgba(215, 183, 96, 0.48), rgba(215, 183, 96, 0.48)); }
-.square.highlight-check { background-image: radial-gradient(circle, rgba(177, 63, 52, 0.85), rgba(177, 63, 52, 0.2) 72%); }
-.square.highlight-premove { background-image: linear-gradient(rgba(78, 128, 151, 0.5), rgba(78, 128, 151, 0.5)); }
+.square.highlight-last-move { background-image: linear-gradient(rgba(224, 177, 96, 0.48), rgba(224, 177, 96, 0.48)); }
+.square.highlight-check { background-image: radial-gradient(circle, rgba(199, 91, 73, 0.84), rgba(199, 91, 73, 0.18) 72%); }
+.square.highlight-premove { background-image: linear-gradient(rgba(137, 184, 164, 0.48), rgba(137, 184, 164, 0.48)); }
 
 .square.selected {
   z-index: 1;
   background-image: linear-gradient(rgba(221, 189, 101, 0.58), rgba(221, 189, 101, 0.58));
-  box-shadow: inset 0 0 0 3px #e4c56e;
+  box-shadow: inset 0 0 0 3px #e3b777;
 }
 
 .piece {
@@ -64,13 +71,13 @@
 }
 
 .piece[data-piece^='w'] {
-  color: #fffdf5;
-  text-shadow: 0 1px 0 #77756a, 1px 0 0 #77756a, -1px 0 0 #77756a, 0 -1px 0 #77756a, 0 3px 3px rgba(28, 37, 30, 0.3);
+  color: #f8f0df;
+  text-shadow: 0 1px 0 #725e49, 1px 0 0 #725e49, -1px 0 0 #725e49, 0 -1px 0 #725e49, 0 3px 4px rgba(28, 23, 18, 0.42);
 }
 
 .piece[data-piece^='b'] {
-  color: #233a32;
-  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.15), 0 2px 2px rgba(20, 35, 27, 0.28);
+  color: #28352d;
+  text-shadow: 0 1px 0 rgba(255, 240, 214, 0.24), 0 2px 3px rgba(20, 22, 17, 0.42);
 }
 
 .square:active .piece { transform: translateY(-1%) scale(0.94); }
@@ -106,8 +113,8 @@
 
 .coordinate.rank { top: 5px; left: 5px; }
 .coordinate.file { right: 5px; bottom: 4px; }
-.square.light .coordinate { color: #607c6c; }
-.square.dark .coordinate { color: #edf0e7; }
+.square.light .coordinate { color: #765a3e; }
+.square.dark .coordinate { color: #f2e4c8; }
 
 @media (max-width: 560px) {
   .chess-board-container { padding: 4px; border-radius: 5px; }
@@ -125,14 +132,14 @@
 }
 
 .square.drag-target {
-  background-image: radial-gradient(circle, rgba(78, 128, 151, 0.3), transparent 70%);
+  background-image: radial-gradient(circle, rgba(137, 184, 164, 0.36), transparent 70%);
 }
 
 .square.drag-target::before {
   content: '';
   position: absolute;
   inset: 8%;
-  border: 2px dashed rgba(78, 128, 151, 0.6);
+  border: 2px dashed rgba(137, 184, 164, 0.72);
   border-radius: 4px;
   pointer-events: none;
   animation: dragPulse 1s ease-in-out infinite;
@@ -155,11 +162,11 @@
 
 /* Enhanced drag feedback */
 .square:hover.drag-target {
-  background-image: radial-gradient(circle, rgba(78, 128, 151, 0.5), transparent 70%);
+  background-image: radial-gradient(circle, rgba(137, 184, 164, 0.5), transparent 70%);
 }
 
 .square:hover.drag-target::before {
-  border-color: rgba(78, 128, 151, 0.9);
+  border-color: rgba(175, 215, 193, 0.9);
   inset: 6%;
 }
 
