@@ -1,0 +1,169 @@
+.chess-board-container {
+  --board-max-size: 640px;
+  width: min(100%, var(--board-max-size));
+  aspect-ratio: 1;
+  position: relative;
+  margin-inline: auto;
+  padding: clamp(5px, 0.7vw, 9px);
+  box-sizing: border-box;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+  background: #243b34;
+  box-shadow: 0 24px 60px rgba(22, 37, 30, 0.2), 0 3px 9px rgba(22, 37, 30, 0.12);
+  user-select: none;
+  touch-action: none;
+}
+
+.chess-board {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  grid-template-rows: repeat(8, minmax(0, 1fr));
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 3px;
+  isolation: isolate;
+}
+
+.square {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.square.light { background: #e9e5d8; }
+.square.dark { background: #779382; }
+.square:hover { filter: brightness(1.035); }
+
+.square.highlight-last-move { background-image: linear-gradient(rgba(215, 183, 96, 0.48), rgba(215, 183, 96, 0.48)); }
+.square.highlight-check { background-image: radial-gradient(circle, rgba(177, 63, 52, 0.85), rgba(177, 63, 52, 0.2) 72%); }
+.square.highlight-premove { background-image: linear-gradient(rgba(78, 128, 151, 0.5), rgba(78, 128, 151, 0.5)); }
+
+.square.selected {
+  z-index: 1;
+  background-image: linear-gradient(rgba(221, 189, 101, 0.58), rgba(221, 189, 101, 0.58));
+  box-shadow: inset 0 0 0 3px #e4c56e;
+}
+
+.piece {
+  position: relative;
+  z-index: 2;
+  display: block;
+  font-family: 'Times New Roman', 'Segoe UI Symbol', serif;
+  font-size: clamp(24px, calc(var(--board-max-size) / 10.5), 64px);
+  line-height: 0.85;
+  transform: translateY(-2%);
+  pointer-events: none;
+  transition: transform 100ms ease;
+  text-rendering: optimizeLegibility;
+}
+
+.piece[data-piece^='w'] {
+  color: #fffdf5;
+  text-shadow: 0 1px 0 #77756a, 1px 0 0 #77756a, -1px 0 0 #77756a, 0 -1px 0 #77756a, 0 3px 3px rgba(28, 37, 30, 0.3);
+}
+
+.piece[data-piece^='b'] {
+  color: #233a32;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.15), 0 2px 2px rgba(20, 35, 27, 0.28);
+}
+
+.square:active .piece { transform: translateY(-1%) scale(0.94); }
+
+.legal-move-indicator {
+  position: absolute;
+  z-index: 3;
+  width: 22%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: rgba(31, 58, 47, 0.36);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08);
+  pointer-events: none;
+}
+
+.square.can-capture::after {
+  content: '';
+  position: absolute;
+  z-index: 3;
+  inset: 5%;
+  border: clamp(3px, 0.5vw, 6px) solid rgba(36, 64, 51, 0.44);
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.coordinate {
+  position: absolute;
+  z-index: 4;
+  font: 700 clamp(8px, 1vw, 11px)/1 var(--font-sans, sans-serif);
+  pointer-events: none;
+  opacity: 0.72;
+}
+
+.coordinate.rank { top: 5px; left: 5px; }
+.coordinate.file { right: 5px; bottom: 4px; }
+.square.light .coordinate { color: #607c6c; }
+.square.dark .coordinate { color: #edf0e7; }
+
+@media (max-width: 560px) {
+  .chess-board-container { padding: 4px; border-radius: 5px; }
+  .piece { font-size: clamp(27px, 10.5vw, 48px); }
+  .coordinate.rank { top: 3px; left: 3px; }
+  .coordinate.file { right: 3px; bottom: 3px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .piece { transition: none; }
+}
+
+.drag-piece-preview {
+  z-index: 9999;
+}
+
+.square.drag-target {
+  background-image: radial-gradient(circle, rgba(78, 128, 151, 0.3), transparent 70%);
+}
+
+.square.drag-target::before {
+  content: '';
+  position: absolute;
+  inset: 8%;
+  border: 2px dashed rgba(78, 128, 151, 0.6);
+  border-radius: 4px;
+  pointer-events: none;
+  animation: dragPulse 1s ease-in-out infinite;
+}
+
+@keyframes dragPulse {
+  0%, 100% { opacity: 0.6; }
+  50% { opacity: 1; }
+}
+
+.square.dragging {
+  opacity: 0.4;
+}
+
+.piece.dragging {
+  transform: translateY(-2%) scale(1.1);
+  z-index: 10;
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.3));
+}
+
+/* Enhanced drag feedback */
+.square:hover.drag-target {
+  background-image: radial-gradient(circle, rgba(78, 128, 151, 0.5), transparent 70%);
+}
+
+.square:hover.drag-target::before {
+  border-color: rgba(78, 128, 151, 0.9);
+  inset: 6%;
+}
+
+/* Piece hover effect for better drag affordance */
+.square:has(.piece):hover .piece {
+  transform: translateY(-2%) scale(1.05);
+}
